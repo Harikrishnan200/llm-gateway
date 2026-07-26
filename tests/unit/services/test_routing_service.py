@@ -68,3 +68,42 @@ async def test_updates_latency_stats_after_successful_call() -> None:
     await service.route(REQUEST)
 
     assert service._candidates["good"].avg_latency_ms == 77.0
+
+
+async def test_second_identical_request_is_served_from_cache_without_calling_provider() -> None:
+    import fakeredis
+
+    from app.services.cache_service import CacheService
+
+    factory = ProviderFactory(settings=Settings())
+    engine = PolicyEngine(LeastLatencyPolicy())
+    redis = fakeredis.FakeAsyncRedis(decode_responses=True)
+    cache = CacheService(redis=redis, ttl_seconds=3600)
+
+    from app.services.routing_service import RoutingService
+
+    service = RoutingService(factory=factory, engine=engine, cache=cache)
+
+    call_count = 0
+
+    def counting_builder(s):
+        nonlocal call_count
+
+        class CountingMock(MockProviderAdapter):
+            async def chat(self, request):
+                nonlocal call_count
+                call_count += 1
+                return await super().chat(request)
+
+        return CountingMock(name="good", latency_ms=20.0)
+
+    factory.register("good", counting_builder)
+    service.register_provider("good", {ProviderCapability.CHAT}, initial_latency_ms=20.0)
+
+    first = await service.route(REQUEST)
+    second = await service.route(REQUEST)
+
+    assert call_count == 1
+    assert first.cached is False
+    assert second.cached is True
+    await redis.aclose()

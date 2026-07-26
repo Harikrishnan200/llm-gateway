@@ -45,6 +45,10 @@ class ChatResponse(BaseModel):
     usage: Usage
     latency_ms: float
     finish_reason: str
+    # True when served from CacheService without calling a provider — surfaced
+    # in the response so callers/observability can distinguish cache hits from
+    # real provider latency instead of it looking like a suspiciously fast call.
+    cached: bool = False
 
 
 class StreamChunk(BaseModel):

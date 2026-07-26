@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     # --- Redis ---
     redis_url: str = "redis://localhost:6379/0"
+    cache_ttl_seconds: int = 3600
 
     # --- Security ---
     jwt_secret_key: str = "change-me-in-production"

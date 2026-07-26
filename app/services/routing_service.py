@@ -13,6 +13,11 @@ from each call's own outcome). It's superseded by a dedicated
 HealthMonitorService in a later milestone that probes providers
 independently of live traffic; RoutingService will consume that service's
 data instead of tracking it locally once that lands.
+
+Caching (CacheService) is consulted only here, in .route() — never in
+.stream(), since there's no meaningful way to replay a cached answer as a
+stream. A cache hit short-circuits before any provider/policy involvement,
+so it costs nothing beyond one Redis round trip.
 """
 
 from app.core.exceptions import (
@@ -26,6 +31,7 @@ from app.policies.engine import PolicyEngine
 from app.providers.factory import ProviderFactory
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.provider import ProviderCapability
+from app.services.cache_service import CacheService
 
 # Errors worth retrying against a different provider. Auth/invalid-request
 # errors are excluded on purpose — retrying those against another provider
@@ -34,9 +40,15 @@ RETRYABLE_ERRORS = (ProviderTimeoutError, ProviderUnavailableError, ProviderRate
 
 
 class RoutingService:
-    def __init__(self, factory: ProviderFactory, engine: PolicyEngine) -> None:
+    def __init__(
+        self,
+        factory: ProviderFactory,
+        engine: PolicyEngine,
+        cache: CacheService | None = None,
+    ) -> None:
         self._factory = factory
         self._engine = engine
+        self._cache = cache
         self._candidates: dict[str, ProviderCandidate] = {}
 
     def register_provider(
@@ -53,6 +65,19 @@ class RoutingService:
         )
 
     async def route(self, request: ChatRequest) -> ChatResponse:
+        if self._cache is not None:
+            cached_response = await self._cache.get(request)
+            if cached_response is not None:
+                return cached_response
+
+        response = await self._route_uncached(request)
+
+        if self._cache is not None:
+            await self._cache.set(request, response)
+
+        return response
+
+    async def _route_uncached(self, request: ChatRequest) -> ChatResponse:
         attempted: set[str] = set()
 
         while True:
