@@ -6,8 +6,10 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.18.5",
     "anthropic>=0.120.0",
+    "asyncpg>=0.31.0",
     "fastapi>=0.140.0",
     "google-genai>=2.14.0",
+    "greenlet>=3.5.4",
     "groq>=1.6.0",
     "httpx>=0.28.1",
     "openai>=2.48.0",
@@ -15,10 +17,9 @@ dependencies = [
     "opentelemetry-exporter-otlp>=1.44.0",
     "opentelemetry-instrumentation-fastapi>=0.65b0",
     "opentelemetry-sdk>=1.44.0",
-    "passlib[bcrypt]>=1.7.4",
     "prometheus-client>=0.26.0",
     "psycopg[binary]>=3.3.4",
-    "pydantic>=2.13.4",
+    "pydantic[email]>=2.13.4",
     "pydantic-settings>=2.14.2",
     "python-jose[cryptography]>=3.5.0",
     "pyyaml>=6.0.3",
@@ -26,10 +27,12 @@ dependencies = [
     "sqlalchemy>=2.0.51",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.51.0",
+    "bcrypt>=5.0.0",
 ]
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.22.1",
     "mypy>=2.3.0",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
@@ -37,6 +40,7 @@ dev = [
     "pytest-mock>=3.15.1",
     "respx>=0.23.1",
     "ruff>=0.16.0",
+    "types-python-jose>=3.5.0.20260408",
 ]
 
 [tool.pytest.ini_options]
@@ -47,3 +51,6 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+# B008: FastAPI's Depends()/Header()/etc. are meant to be used as argument
+# defaults — that's the framework's own documented DI pattern, not a bug.
+ignore = ["B008"]
