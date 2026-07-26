@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     debug: bool = True
 
     # --- Database ---
-    database_url: str = "postgresql+psycopg://gateway:gateway@localhost:5432/gateway"
+    database_url: str = "postgresql+asyncpg://gateway:gateway@localhost:5432/gateway"
 
     # --- Redis ---
     redis_url: str = "redis://localhost:6379/0"
