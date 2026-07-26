@@ -11,6 +11,7 @@ Postgres-only behavior (if any ever do) should be marked and skipped here.
 from collections.abc import AsyncIterator
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -34,10 +35,17 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+def app_instance(db_session: AsyncSession) -> FastAPI:
+    """The raw FastAPI app, exposed separately from `client` so individual
+    tests can add their own dependency_overrides (e.g. get_routing_service)
+    before issuing requests through the same instance `client` wraps."""
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db_session
+    return app
 
-    transport = ASGITransport(app=app)
+
+@pytest.fixture
+async def client(app_instance: FastAPI) -> AsyncIterator[AsyncClient]:
+    transport = ASGITransport(app=app_instance)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
