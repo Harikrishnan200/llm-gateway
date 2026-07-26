@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     cache_ttl_seconds: int = 3600
 
+    # --- Retry / circuit breaker ---
+    retry_max_attempts: int = 3
+    retry_base_delay_seconds: float = 0.1
+    retry_max_delay_seconds: float = 2.0
+    circuit_breaker_failure_threshold: int = 5
+    circuit_breaker_reset_timeout_seconds: float = 30.0
+
     # --- Security ---
     jwt_secret_key: str = "change-me-in-production"
     jwt_algorithm: str = "HS256"
