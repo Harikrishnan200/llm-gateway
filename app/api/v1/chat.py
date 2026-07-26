@@ -12,6 +12,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.deps import get_routing_service
 from app.core.exceptions import NoProviderAvailableError, ProviderError
+from app.metrics.prometheus import (
+    cache_requests_total,
+    provider_requests_total,
+    provider_tokens_total,
+)
 from app.middleware.auth import Principal, get_current_principal
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.routing_service import RoutingService
@@ -26,7 +31,7 @@ async def chat(
     routing_service: RoutingService = Depends(get_routing_service),
 ) -> ChatResponse:
     try:
-        return await routing_service.route(request)
+        response = await routing_service.route(request)
     except NoProviderAvailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
@@ -45,4 +50,16 @@ async def chat(
         # signal to fall back on — this is a real gap, not an oversight,
         # and belongs in a future "model registry" / capability-routing
         # milestone rather than a quick patch here.
+        provider_requests_total.labels(provider=exc.provider, outcome="error").inc()
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+    provider_requests_total.labels(provider=response.provider, outcome="success").inc()
+    provider_tokens_total.labels(provider=response.provider, token_type="prompt").inc(
+        response.usage.prompt_tokens
+    )
+    provider_tokens_total.labels(provider=response.provider, token_type="completion").inc(
+        response.usage.completion_tokens
+    )
+    cache_requests_total.labels(result="hit" if response.cached else "miss").inc()
+
+    return response
